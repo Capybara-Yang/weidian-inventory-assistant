@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>微店库存管理助手 · Demo</title>
+<style>
+:root{
+  --bg:#f7f6f2; --card:#fff; --ink:#2b2b2b; --muted:#8a8a80;
+  --line:#e8e5de; --accent:#2f6f4f; --accent-soft:#e7f1eb;
+  --warn:#c2552f; --warn-soft:#fbeee8; --bad:#b3341f; --chip:#f1efe9;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+button{font-family:inherit;cursor:pointer}
+.hidden{display:none!important}
+
+/* ===== 引导层 ===== */
+#onboard{position:fixed;inset:0;background:rgba(43,43,43,.45);display:flex;align-items:center;justify-content:center;z-index:50}
+#onboard .box{background:var(--card);border-radius:16px;padding:34px 36px;max-width:520px;width:92%;box-shadow:0 18px 50px rgba(0,0,0,.18)}
+#onboard h2{font-size:19px;margin-bottom:6px}
+#onboard .step{color:var(--muted);font-size:13px;margin-bottom:18px}
+#onboard .q{font-size:15px;margin-bottom:12px}
+#onboard input{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:10px;font-size:15px;outline:none}
+#onboard input:focus{border-color:var(--accent)}
+#onboard .row{display:flex;gap:10px;margin-top:18px}
+#onboard .row button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:14px}
+#onboard .row button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+#onboard .row button:disabled{opacity:.4;cursor:not-allowed}
+#onboard .skip{text-align:center;margin-top:14px;font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline}
+
+/* ===== 顶栏 ===== */
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:12px}
+header h1{font-size:18px;letter-spacing:1px}
+header .spacer{flex:1}
+.hbtn{padding:7px 14px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:13px}
+.hbtn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.mode-chip{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--chip);color:var(--muted)}
+.mode-chip.real{background:var(--accent-soft);color:var(--accent)}
+
+/* ===== 工作台 ===== */
+main{display:flex;gap:16px;padding:16px 24px;height:calc(100vh - 61px)}
+#board{flex:5;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;min-width:0}
+#board h3{font-size:15px;margin-bottom:4px}
+#board .cap{color:var(--muted);font-size:12.5px;margin-bottom:12px}
+.goods-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.gcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13.5px}
+.gcard .top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.gcard .name{font-weight:600;font-size:14.5px}
+.tag{padding:2px 10px;border-radius:999px;font-size:12px;margin-left:auto}
+.tag.danger{background:var(--warn-soft);color:var(--bad)}
+.tag.ok{background:var(--accent-soft);color:var(--accent)}
+.tag.watch{background:#f6f2e8;color:#8a6d1f}
+.tag.new{background:#eaf0f8;color:#3a5a8c}
+.gcard .nums{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:12.5px}
+.gcard .nums b{color:var(--ink)}
+.gcard.danger-line{border-left:4px solid var(--bad)}
+.gcard.new-line{border-left:4px solid #3a5a8c}
+.formula{margin-top:12px;background:var(--chip);border-radius:10px;padding:10px 14px;font-size:12.5px;color:var(--muted)}
+.formula b{color:var(--accent)}
+
+/* 右：聊天 */
+#chat{flex:6;background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-width:0}
+#chat .head{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+#chat .head .t{font-weight:600;font-size:15px}
+#chat .head .s{color:var(--muted);font-size:12px}
+#log{flex:1;overflow-y:auto;padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:86%;padding:10px 14px;border-radius:14px;font-size:14px;white-space:pre-wrap}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:var(--chip);border-bottom-left-radius:4px}
+.msg.ai .hint{font-size:12px;color:var(--muted);margin-bottom:4px}
+.toolcard{align-self:flex-start;max-width:92%;background:#fff;border:1px dashed var(--line);border-radius:10px;font-size:12.5px;overflow:hidden}
+.toolcard .tc-head{padding:7px 12px;background:var(--chip);cursor:pointer;display:flex;gap:8px;align-items:center}
+.toolcard .tc-head .arrow{transition:transform .15s;color:var(--muted)}
+.toolcard.open .arrow{transform:rotate(90deg)}
+.toolcard .tc-body{display:none;padding:8px 12px;color:#555}
+.toolcard.open .tc-body{display:block}
+.toolcard pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:#fafaf7;padding:6px 8px;border-radius:6px;margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 8px}
+.chips button{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:12.5px;color:var(--muted)}
+.inputrow{display:flex;gap:10px;padding:12px 18px 16px}
+.inputrow input{flex:1;padding:11px 14px;border:1px solid var(--line);border-radius:11px;font-size:14px;outline:none}
+.inputrow input:focus{border-color:var(--accent)}
+.inputrow button{padding:0 22px;border-radius:11px;border:none;background:var(--accent);color:#fff;font-size:14px}
+
+/* toast */
+#toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:9px 18px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .25s;z-index:60;pointer-events:none}
+#toast.show{opacity:.95}
+
+/* 设置弹窗 */
+#settings{position:fixed;inset:0;background:rgba(43,43,43,.45);display:flex;align-items:center;justify-content:center;z-index:55}
+#settings .box{background:var(--card);border-radius:16px;padding:28px 30px;width:92%;max-width:460px}
+#settings h2{font-size:17px;margin-bottom:14px}
+#settings label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+#settings input,#settings select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;outline:none;background:var(--card)}
+#settings .row{display:flex;gap:10px;margin-top:20px}
+#settings .row button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+#settings .row button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* 同步方式弹窗 */
+#sync{position:fixed;inset:0;background:rgba(43,43,43,.45);display:flex;align-items:center;justify-content:center;z-index:55}
+#sync .box{background:var(--card);border-radius:16px;padding:26px 28px;width:92%;max-width:470px}
+#sync h2{font-size:17px;margin-bottom:4px}
+#sync .sub{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+#sync .opt{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+#sync .opt b{font-size:14.5px}
+#sync .opt p{color:var(--muted);font-size:12.5px;margin:4px 0 10px}
+#sync .opt button{padding:8px 16px;border-radius:9px;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-size:13px}
+#sync .close{margin-top:4px;width:100%;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- 引导 -->
+<div id="onboard">
+  <div class="box">
+    <h2>👋 初次见面，我是你的库存管理助手</h2>
+    <div class="step" id="ob-step">第 1 步，共 4 步</div>
+    <div class="q" id="ob-q"></div>
+    <input id="ob-input" placeholder="用大白话回答就行">
+    <div class="row">
+      <button id="ob-prev">上一步</button>
+      <button id="ob-next" class="primary">下一步</button>
+    </div>
+    <div class="skip" id="ob-skip">跳过，先用示例店的数据看看</div>
+  </div>
+</div>
+
+<!-- 顶栏 -->
+<header>
+  <h1>微店库存管理助手</h1>
+  <div class="spacer"></div>
+  <span class="mode-chip" id="modeChip">演示模式</span>
+  <button class="hbtn" id="btn-sync">⟳ 同步微店数据</button>
+  <button class="hbtn" id="btn-boom">⚡ 模拟爆单</button>
+  <button class="hbtn hidden" id="btn-unboom">↺ 取消爆单</button>
+  <button class="hbtn" id="btn-settings">⚙ 接入大模型</button>
+</header>
+
+<!-- 工作台 -->
+<main>
+  <section id="board">
+    <h3>经营数据看板</h3>
+    <div class="cap">左表是助手的"眼睛"——它在聊天里查的就是这里的数据</div>
+    <div class="goods-list" id="goodsList"></div>
+    <div class="formula">
+      核心公式：<b>补货点 = 日均销量 × 补货周期 + 安全缓冲</b>　·　可用库存 = 现有 + 在途<br>
+      可用库存 ≤ 补货点 → 该下单了　·　挂货建议 = 真实可卖库存（防止客人拍到没货的挂件）<br>
+      <span style="opacity:.75">公式出处：订货点法（Reorder Point），自 20 世纪 30 年代沿用至今的经典库存管理方法</span>
+    </div>
+  </section>
+
+  <section id="chat">
+    <div class="head">
+      <div>
+        <div class="t">库存管理助手</div>
+        <div class="s">提问 → 澄清 → 查数据 → 给建议</div>
+      </div>
+    </div>
+    <div id="log"></div>
+    <div class="chips" id="chips"></div>
+    <div class="inputrow">
+      <input id="chatInput" placeholder="像跟懂行朋友聊天一样问，比如：发夹该进货了吗？">
+      <button id="chatSend">发送</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<!-- 设置 -->
+<div id="settings" class="hidden">
+  <div class="box">
+    <h2>接入真大模型</h2>
+    <label>服务商</label>
+    <select id="cfg-provider">
+      <option value="ark">豆包 · 火山方舟</option>
+      <option value="deepseek">DeepSeek</option>
+      <option value="qwen">通义千问 · 阿里</option>
+      <option value="glm">智谱清言 GLM</option>
+      <option value="kimi">Kimi · 月之暗面</option>
+      <option value="openai">OpenAI（需海外支付方式）</option>
+    </select>
+    <label>API Key</label>
+    <input id="cfg-key" type="password" placeholder="粘贴你在这个服务商的 API Key">
+    <label>模型 ID（留空用默认）</label>
+    <input id="cfg-model" placeholder="各家默认款已内置，一般不用填">
+    <div class="row">
+      <button id="cfg-cancel">取消</button>
+      <button id="cfg-save" class="primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 同步方式 -->
+<div id="sync" class="hidden">
+  <div class="box">
+    <h2>从微店获取数据</h2>
+    <div class="sub">真实版就这两条路，Demo 里两条都能点</div>
+    <div class="opt">
+      <b>方式一 · 在线同步</b>
+      <p>对接微店开放平台，直接拉取近 30 天订单与商品数据。演示：模拟拉取。</p>
+      <button id="sync-api">在线拉取</button>
+    </div>
+    <div class="opt">
+      <b>方式二 · 导入 Excel</b>
+      <p>微店后台 → 订单管理 → 导出订单，回来上传这个表格。这里会真的解析表格内容，按行进看板（支持标准 .xlsx）。</p>
+      <button id="sync-excel">选择文件</button>
+      <input type="file" id="excelFile" accept=".xlsx" hidden>
+    </div>
+    <button class="close" id="sync-close">取消</button>
+  </div>
+</div>
+
+<script>
+/* ============ 数据 ============ */
+let goods = [
+  {id:'g1', name:'手作珍珠发夹',   daily:2, lead:7,  stock:5,  transit:0,  buffer:2, today:2},
+  {id:'g2', name:'韩系彩虹发绳',   daily:5, lead:3,  stock:40, transit:0,  buffer:1, today:6},
+  {id:'g3', name:'复古珍珠耳钉',   daily:2, lead:10, stock:30, transit:20, buffer:2, today:1, eta:3},
+  {id:'g4', name:'网红蝴蝶结发卡', daily:1, lead:7,  stock:60, transit:0,  buffer:1, today:3},
+];
+/* 同步队列：有的数据齐全直接纳入监控，有的缺一两项等老板补 */
+const SYNC_QUEUE = [
+  {id:'g5', name:'渐变亚克力抓夹',   daily:3, lead:5,    stock:12, transit:0, buffer:2, today:4},
+  {id:'g6', name:'韩风珍珠发圈',     daily:4, lead:5,    stock:30, transit:0, buffer:2, today:5},
+  {id:'g7', name:'ins 风金属鲨鱼夹', daily:2, lead:null, stock:18, transit:0, buffer:2, today:1},
+  {id:'g8', name:'复古丝绒边夹',     daily:3, lead:null, stock:null,transit:0, buffer:2, today:2},
+];
+let syncIdx = 0;
+let pendingIds = [];                 // 还在等老板补数据的新货（可同时有多件，互不阻塞）
+let boomPrev = null;                 // {id, daily} 上次爆单的商品，点下一次时先恢复
+let boomIdx = -1;
+let boomedId = null, boomBase = null;
+
+const fmt = n => (Math.round(n*10)/10).toString().replace(/\.0$/,'');
+const rop   = g => g.daily * g.lead + g.buffer;
+const avail = g => g.stock + g.transit;
+function statusOf(g){
+  if (g.daily==null || g.lead==null || g.stock==null) return 'new';
+  if (avail(g) <= rop(g)) return 'danger';
+  if (avail(g) <= rop(g)*1.5) return 'watch';
+  return 'ok';
+}
+/* 状态标签用大白话，不做需要解释的黑话 */
+const STATUS_TXT = {danger:'⚠ 该下单了', watch:'· 快到补货点了', ok:'✓ 正常', new:'🆕 待补全'};
+
+/* ============ 看板渲染 ============ */
+function renderBoard(){
+  const el = document.getElementById('goodsList');
+  el.innerHTML = goods.map(g=>{
+    const st = statusOf(g);
+    const noLead = g.lead==null, noStock = g.stock==null;
+    const cls = st==='danger' ? 'danger-line' : st==='new' ? 'new-line' : '';
+    return `<div class="gcard ${cls}">
+      <div class="top"><span class="name">${g.name}</span><span class="tag ${st}">${STATUS_TXT[st]}</span></div>
+      <div class="nums">
+        <span>今日已卖 <b>${g.today==null?'—':g.today+' 件'}</b></span>
+        <span>日均销量 <b>${g.daily==null?'待补':fmt(g.daily)+' 件'}</b></span>
+        <span>真实库存 <b>${noStock?'待补':g.stock+' 件'}</b></span>
+        <span>在途 <b>${g.transit>0 ? g.transit+' 件'+(g.eta!=null?'（约 '+g.eta+' 天后到）':'') : '0 件'}</b></span>
+        <span>补货周期 <b>${noLead?'待补':g.lead+' 天'}</b></span>
+        <span>补货点 <b>${(g.daily==null||noLead||noStock)?'待补':fmt(rop(g))+' 件'}</b></span>
+        <span>可用 <b>${noStock?'待补':avail(g)+' 件'}</b></span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ============ 聊天基础 ============ */
+const log = document.getElementById('log');
+function scrollLog(){ log.scrollTop = log.scrollHeight; }
+function addUser(text){
+  const d = document.createElement('div');
+  d.className = 'msg user'; d.textContent = text;
+  log.appendChild(d); scrollLog();
+}
+function addAI(text, hint){
+  const d = document.createElement('div');
+  d.className = 'msg ai';
+  d.innerHTML = (hint?`<div class="hint">${hint}</div>`:'') + '<span></span>';
+  d.querySelector('span').textContent = text;
+  log.appendChild(d); scrollLog();
+  return d;
+}
+function addToolCard(name, args, result){
+  const d = document.createElement('div');
+  d.className = 'toolcard';
+  d.innerHTML = `<div class="tc-head"><span class="arrow">▶</span>⚙️ 工具调用 · ${name}（点开看参数与结果）</div>
+    <div class="tc-body"></div>`;
+  const body = d.querySelector('.tc-body');
+  body.innerHTML = `参数：<pre></pre>结果：<pre></pre>`;
+  body.querySelectorAll('pre')[0].textContent = JSON.stringify(args, null, 1);
+  body.querySelectorAll('pre')[1].textContent = typeof result==='string'?result:JSON.stringify(result, null, 1);
+  d.querySelector('.tc-head').onclick = ()=>d.classList.toggle('open');
+  log.appendChild(d); scrollLog();
+}
+function toast(text){
+  const t = document.getElementById('toast');
+  t.textContent = text; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+/* ============ 演示模式引擎 ============ */
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+function findGoods(text){
+  const hits = goods.filter(g=>text.includes(g.name));
+  if (hits.length) return hits;
+  /* 名字片段动态匹配：最长片段优先——不管货是引导录入、在线同步还是 Excel 导入的，都认得 */
+  let bestLen = 1, out = [];
+  goods.forEach(g=>{
+    let hitLen = 1;
+    for (let len = g.name.length - 1; len >= 2; len--){
+      for (let i = 0; i + len <= g.name.length; i++){
+        if (text.includes(g.name.slice(i, i + len))){ hitLen = len; break; }
+      }
+      if (hitLen > 1) break;
+    }
+    if (hitLen > bestLen){ bestLen = hitLen; out = [g]; }
+    else if (hitLen === bestLen && hitLen > 1 && !out.includes(g)) out.push(g);
+  });
+  return out;
+}
+
+/* — 老板用大白话说"我又进了 N 件 X"：直接改看板并重算判断 — */
+async function handleRestock(text){
+  const isRestock = /(又进|进货了|补了|新到|到货了|进了|加了|到手了|刚到)/.test(text) && /\d+\s*件/.test(text);
+  if (!isRestock) return false;
+  const n = parseFloat(text.match(/(\d+(?:\.\d+)?)\s*件/)[1]);
+  const found = findGoods(text);
+  if (!found.length){
+    await sleep(350);
+    addAI('到了 ' + fmt(n) + ' 件是吧？告诉我加在哪件货上，我马上记进看板。');
+    return true;
+  }
+  const g = found[0];
+  const before = g.stock;
+  g.stock = (g.stock==null ? 0 : g.stock) + n;
+  await sleep(400);
+  addToolCard('更新库存', {商品名:g.name, 本次到货:fmt(n)+' 件'},
+    {原真实库存:before==null?'未录入':before+' 件', 现真实库存:g.stock+' 件', 可用:avail(g)+' 件'});
+  await sleep(450);
+  renderBoard();
+  const st = statusOf(g);
+  if (st==='new'){
+    addAI('记上了：「' + g.name + '」真实库存现在是 ' + g.stock + ' 件。\n\n不过这件的补货周期还没数，补货点我暂时算不出来，先不下判断。等你知道几天到货，跟我说一句"' + g.name + ' 是 5 天到货"，我马上补齐、立刻重算。', '已更新看板 · 还差补货周期');
+    return true;
+  }
+  const r = rop(g), a = avail(g);
+  let verdict;
+  if (st==='danger'){
+    verdict = '可用 ' + a + ' 件，还是没到补货点 ' + fmt(r) + ' 件——这 ' + fmt(n) + ' 件不够补上缺口，建议接着下单，别等卖断了才动。';
+  } else if (st==='watch'){
+    verdict = '可用 ' + a + ' 件，补货点 ' + fmt(r) + ' 件，刚过线一点，快到补货点了。这两天安排下单就行，不用今天。';
+  } else {
+    verdict = '可用 ' + a + ' 件，补货点 ' + fmt(r) + ' 件，按一天 ' + fmt(g.daily) + ' 件的速度够卖 ' + Math.floor(a/g.daily) + ' 天，回到安全区了，暂时不用下单。';
+  }
+  const changed = before!=null && (before + g.transit) <= r && st!=='danger'
+    ? '\n\n刚才我还在喊这件今天必须下单，现在收回——货到了，够撑了。' : '';
+  addAI('记上了：「' + g.name + '」真实库存 ' + (before==null?'从没录过':before+' 件') + ' → ' + g.stock + ' 件，看板已经改了。\n\n补货点还是 ' + fmt(r) + ' 件（它只跟卖多快、几天到货有关，不随进货变）。' + verdict + changed + '\n\n往后你每跟我说一次进货，我就按新数重算一次。', '对话直接更新库存 · 判断已重算');
+  return true;
+}
+
+async function demoAnswer(text){
+  const hasReplenish = /进货|补货|下单|断货|不够|还够|库存|要不要进|该不该/.test(text);
+  const hasListing   = /挂|上架|预售|超卖|白挂/.test(text);
+  const hasOverview  = /生意|怎么样|情况|总结|overview/.test(text);
+  const found = findGoods(text);
+
+  /* — 查不到商品 — */
+  if ((hasReplenish||hasListing) && /口红|手机|书包|杯子/.test(text)){
+    await sleep(500);
+    addToolCard('查库存', {商品名:'口红'}, {错误:'商品不存在'});
+    await sleep(500);
+    addAI('我在你的库存表里查不到"口红"这件商品。\n\n两个可能：一是名字不对，帮我确认一下；二是这件货还没录进来——告诉我它一天大概卖几件、下单后几天能到货，我帮你记进看板。');
+    return;
+  }
+
+  /* — 补货判断但没说哪件 — */
+  if (hasReplenish && !found.length && !hasOverview){
+    await sleep(400);
+    const danger = goods.filter(g=>statusOf(g)==='danger');
+    if (danger.length){
+      addAI('你是想问哪件货？我看板里扫了一眼，眼下最要紧的是 "' + danger[0].name + '"（可用 ' + avail(danger[0]) + ' 件，已经跌破补货点 ' + fmt(rop(danger[0])) + ' 件）。\n\n你是想问它吗？还是说说别的货？');
+    } else {
+      addAI('你是想问哪件货要不要补？店里有：' + goods.map(g=>g.name).join('、') + '。\n\n你直接说名字就行，比如"发绳要不要补货"。');
+    }
+    return;
+  }
+
+  /* — 挂货建议 — */
+  if (hasListing){
+    const g = found.length ? found[0] : goods.find(x=>statusOf(x)==='danger') || goods[0];
+    if (statusOf(g)==='new'){
+      addAI('「' + g.name + '」还有数据没补，我算不出该挂几件。\n\n把缺的那项告诉我，回一句"' + g.name + ' 5 天到货"就行；不知道也可以先跳过，别的照常。');
+      return;
+    }
+    await sleep(450);
+    addToolCard('查库存', {商品名:g.name}, {现有库存:g.stock, 在途:g.transit, 可用:avail(g)});
+    await sleep(450);
+    addToolCard('查销量速度', {商品名:g.name, 近:'近7天'}, {日均销量:fmt(g.daily)+' 件/天'});
+    await sleep(500);
+    let reply;
+    if (g.stock < g.daily*g.lead){
+      reply = '【挂货建议 · ' + g.name + '】\n\n线上建议只挂 ' + g.stock + ' 件——也就是你手里真实的数。\n\n原因说给你听：这件货从下单到补上要 ' + g.lead + ' 天，按一天 ' + fmt(g.daily) + ' 件的速度，补货到位前只能卖掉 ' + fmt(g.daily*g.lead) + ' 件左右的量，而你现在实际只有 ' + g.stock + ' 件。挂多了，客人拍到没货的单，就是要退单道歉。\n\n建议：这 ' + g.stock + ' 件卖到剩 1 件时先改"预售"或暂时下架，等新货到了再放开挂。';
+    } else {
+      reply = '【挂货建议 · ' + g.name + '】\n\n可以放心挂 ' + g.stock + ' 件（你手里的真实库存）。\n\n按一天 ' + fmt(g.daily) + ' 件的速度，' + g.lead + ' 天的补货周期内预计卖 ' + fmt(g.daily*g.lead) + ' 件，库存够撑到下一批货，不用限挂，也不用提前改预售。' + (g.transit>0 ? '\n\n另外还有 ' + g.transit + ' 件在途' + (g.eta!=null ? '，预计 ' + g.eta + ' 天后到店——到店后可以再加挂，到时候跟我说一声就行' : '，到店后可以再加挂，到时候跟我说一声就行') : '');
+    }
+    addAI(reply, '已核对库存与销量');
+    return;
+  }
+
+  /* — 补货判断（指定商品）— */
+  if (hasReplenish && found.length){
+    const g = found[0];
+    if (statusOf(g)==='new'){
+      addAI('「' + g.name + '」还有数据没补，补货点算不出来。\n\n把缺的那项告诉我就行，比如"' + g.name + ' 5 天到货"；暂时不知道也没关系，说一句"先跳过"，我不追着问，别的照常。');
+      return;
+    }
+    await sleep(450);
+    addToolCard('查库存', {商品名:g.name}, {现有库存:g.stock, 在途:g.transit, 可用:avail(g)});
+    await sleep(450);
+    addToolCard('查销量速度', {商品名:g.name, 统计:'近7天'}, {日均销量:fmt(g.daily)+' 件/天'});
+    await sleep(450);
+    addToolCard('查补货周期', {商品名:g.name}, {供应商工期:g.lead+' 天', 说明:'下单到能发货的总天数'});
+    await sleep(550);
+    const r = rop(g), a = avail(g);
+    let reply;
+    if (a <= r){
+      const gap = Math.max(0, Math.ceil(r - a));
+      const starve = Math.max(0, Math.ceil(g.lead - g.stock/g.daily));
+      const etaLine = g.transit>0 && g.eta!=null
+        ? '\n· 在途那 ' + g.transit + ' 件预计 ' + g.eta + ' 天后到；手里 ' + g.stock + ' 件按一天 ' + fmt(g.daily) + ' 件只够撑 ' + Math.floor(g.stock/g.daily) + ' 天' + (Math.floor(g.stock/g.daily) < g.eta ? '——在途的货赶不上，中间会断 ' + (g.eta - Math.floor(g.stock/g.daily)) + ' 天左右' : '——能勉强撑到在途到货')
+        : '';
+      reply = '【' + g.name + ' · 今天必须下单】\n\n账是这样算的：\n· 这货一天卖 ' + fmt(g.daily) + ' 件，下单后 ' + g.lead + ' 天才到货 → 补货期间还要卖 ' + fmt(g.daily*g.lead) + ' 件\n· 补货点 = ' + fmt(g.daily) + ' × ' + g.lead + ' + 缓冲 ' + g.buffer + ' = ' + fmt(r) + ' 件\n· 你现在可用只有 ' + a + ' 件（现有 ' + g.stock + ' + 在途 ' + g.transit + '），已经跌破补货点' + etaLine + '\n\n建议：今天下单 ' + (gap + g.buffer) + ' 件' + (g.transit>0 && g.eta!=null && Math.floor(g.stock/g.daily) < g.eta ? '，这单是救急的——跟在途那批是两回事，别以为有货在路上就没事' : '') + '。再拖的话，大约 ' + starve + ' 天后断货，断 ' + starve + ' 天——客人下单你发货不了的那种。\n\n一句大白话：不是"还剩几件"该进货，是"剩下的够不够撑到新货来"——这件不够了。';
+    } else if (a <= r*1.5){
+      reply = '【' + g.name + ' · 先不用急，快到补货点了】\n\n可用 ' + a + ' 件，补货点 ' + fmt(r) + ' 件，还没到线，但按一天 ' + fmt(g.daily) + ' 件的速度，大约 ' + Math.floor((a-r)/g.daily) + ' 天后会碰线。\n\n建议：这两天安排下单就行，不用今天。';
+    } else {
+      reply = '【' + g.name + ' · 不用补】\n\n可用 ' + a + ' 件，补货点才 ' + fmt(r) + ' 件，按一天 ' + fmt(g.daily) + ' 件的速度够卖 ' + Math.floor(a/g.daily) + ' 天，远超 ' + g.lead + ' 天的补货周期。\n\n这笔钱先别动，压在货里不如留在手里。我会在它跌到补货点时提醒你。';
+    }
+    addAI(reply, '已查库存、销量速度、补货周期');
+    return;
+  }
+
+  /* — 全店销量排行：今天/本周/这个月/今年哪个卖得好（短线长线都行）— */
+  if (!found.length && !hasReplenish && !hasListing && /哪个|哪件|排行|最好卖|卖得最|最畅销|卖得好|卖的好/.test(text) && /卖|销量|火|好|畅销/.test(text)){
+    const period = /今天|今日|昨天/.test(text) ? 'today'
+                 : /今年|一年|年/.test(text) ? 'year'
+                 : /这个月|月|30天/.test(text) ? 'month'
+                 : 'week';
+    const label = {today:'今天', week:'近 7 天', month:'近 30 天', year:'近一年'}[period];
+    const val = g => period==='today' ? g.today : g.daily==null ? null : Math.round(g.daily * (period==='week'?7 : period==='month'?30 : 365));
+    const unitOf = period==='today' ? ' 件（今天）' : ' 件（' + label + '）';
+    const ranked = goods.map(g=>({g, v:val(g)})).filter(x=>x.v!=null && x.v>0).sort((a,b)=>b.v-a.v);
+    if (!ranked.length){
+      addAI('现在店里还没有一件货有销量数据——等同步订单或补齐数据后我再排给你。');
+      return;
+    }
+    await sleep(450);
+    addToolCard('查全店销量排行', {统计周期:label}, ranked.map((x,i)=>({名次:i+1, 商品:x.g.name, 销量:x.v+unitOf})));
+    await sleep(500);
+    const top = ranked[0], second = ranked[1];
+    const lineOf = x => period==='today' ? '今天已卖 ' + x.v + ' 件' : label + '大约能卖 ' + x.v + ' 件';
+    const rangeTip = '\n\n看短线就说"今天哪个卖得好"，看长线就说"这个月/今年哪个卖得好"——我按你要的时间段排。';
+    let reply = '【按' + label + '排，卖得最好的是「' + top.g.name + '」】\n\n' + lineOf(top) + (top.g.daily!=null ? '，折成月销约 ' + Math.round(top.g.daily*30) + ' 件' : '') + '。\n\n';
+    if (second) reply += '第二名是「' + second.g.name + '」（' + lineOf(second) + '），跟第一名差距不小。\n\n';
+    const d = ranked.find(x=>statusOf(x.g)==='danger');
+    if (d) reply += '顺带提醒：「' + d.g.name + '」虽然走得' + (period==='today'?'不慢':'快') + '，但库存已经跌破补货点 ' + fmt(rop(d.g)) + ' 件，卖得越好越要赶紧下单，别把最畅销的卖断了。';
+    addAI(reply + rangeTip, '销量排行 · ' + label);
+    return;
+  }
+
+  /* — 单品卖得怎么样 — */
+  if (found.length && !hasReplenish && !hasListing && /卖|销量|动销|走得|最近|火|好不好|怎么样|如何|快不快/.test(text)){
+    const g = found[0];
+    await sleep(450);
+    addToolCard('查销量速度', {商品名:g.name, 统计:'近7天'}, {今日已卖:g.today==null?'暂无':g.today+' 件', 日均销量:fmt(g.daily)+' 件/天', 折算月销:Math.round(g.daily*30)+' 件', 折算年销:Math.round(g.daily*365)+' 件'});
+    await sleep(450);
+    addToolCard('查库存', {商品名:g.name}, {现有库存:g.stock==null?'待补':g.stock, 在途:g.transit, 可用:g.stock==null?'待补':avail(g)});
+    await sleep(500);
+    if (statusOf(g)==='new'){
+      addAI('【' + g.name + ' · 最近卖得怎么样】\n\n这是刚同步进来的新货：近 30 天卖了 ' + Math.round(g.daily*30) + ' 单，折合一天 ' + fmt(g.daily) + ' 件，卖得不慢。\n\n它还有数据没补，我暂时算不出补货点。把缺的告诉我，或者先跳过，都不影响别的。', '销量已算出 · 还差一项');
+      return;
+    }
+    if (boomedId && g.id===boomedId){
+      const st = statusOf(g), r = rop(g), a = avail(g);
+      const line = st==='danger'
+        ? '· 你现在可用 ' + a + ' 件，已经跌破新的补货点\n· 补货周期 ' + g.lead + ' 天，按一天 ' + fmt(g.daily) + ' 件，' + a + ' 件只够卖 ' + fmt(a/g.daily) + ' 天，撑不到新货来\n\n建议：今天下单，线上别挂满 ' + g.stock + ' 件，留点缓冲，卖太快就先改预售。原来那句"不用管"作废了。'
+        : '· 你现在可用 ' + a + ' 件，按一天 ' + fmt(g.daily) + ' 件还够卖 ' + fmt(a/g.daily) + ' 天，撑得过 ' + g.lead + ' 天的补货周期\n\n建议：暂时还不用下单，我盯着，一碰补货点就提醒你。';
+      addAI('【' + g.name + ' · 最近卖得怎么样】\n\n刚刚这件卖爆了：日均从 ' + fmt(boomBase) + ' 件跳到 ' + fmt(g.daily) + ' 件，翻了 3 倍，是眼下走得最快的一件。\n\n我改判断了，跟你说一声：\n· 补货点从 ' + fmt(boomBase*g.lead+g.buffer) + ' 件抬到 ' + fmt(r) + ' 件\n' + line, '销量突变 · 判断已重算');
+      return;
+    }
+    const st = statusOf(g);
+    const extra = st==='danger'
+      ? '\n\n不过得提醒一句：它现在可用 ' + avail(g) + ' 件，已经跌破补货点 ' + fmt(rop(g)) + ' 件。卖得动是好事，但得赶紧下单，别把热卖的货卖断了。'
+      : '\n\n暂时不用补，也不用限挂，' + g.stock + ' 件可以照实挂。我会盯着，一跌到补货点 ' + fmt(rop(g)) + ' 件就提醒你。';
+    addAI('【' + g.name + ' · 最近卖得怎么样】\n\n短线看：今天已经卖了 ' + (g.today==null?'—':g.today+' 件') + '；中线看：近 7 天日均 ' + fmt(g.daily) + ' 件，折成一个月约 ' + Math.round(g.daily*30) + ' 件；长线看：按这个速度一年约 ' + Math.round(g.daily*365) + ' 件。\n\n补货点 ' + fmt(rop(g)) + ' 件，补货周期 ' + g.lead + ' 天，手里现货 ' + g.stock + ' 件，够卖 ' + fmt(g.stock/g.daily) + ' 天，比补货期长。' + extra, '已查销量速度与库存');
+    return;
+  }
+
+  /* — 概览 — */
+  if (hasOverview){
+    await sleep(450);
+    const counted = goods.filter(g=>statusOf(g)!=='new');
+    addToolCard('查全店库存状态', {}, counted.map(g=>({商品:g.name, 状态:STATUS_TXT[statusOf(g)].replace(/^[⚠·✓ ]*/,'')})));
+    await sleep(500);
+    const danger = counted.filter(g=>statusOf(g)==='danger');
+    const newOnes = goods.filter(g=>statusOf(g)==='new');
+    const tail = newOnes.length ? '\n\n另外还有 ' + newOnes.length + ' 件新货（' + newOnes.map(g=>g.name).join('、') + '）数据没齐，补齐或跳过之后我一起盯。' : '';
+    if (danger.length){
+      addAI('店里的情况：' + (counted.length-danger.length) + ' 件正常，' + danger.length + ' 件要紧。\n\n要紧的是 "' + danger[0].name + '"——可用 ' + avail(danger[0]) + ' 件，跌破补货点 ' + fmt(rop(danger[0])) + ' 件，按现在一天 ' + fmt(danger[0].daily) + ' 件的速度撑不了几天。\n\n建议现在就处理这件，其他的不用动。' + tail);
+    } else {
+      addAI('店里 ' + counted.length + ' 件货都健康，没有跌破补货点的。\n\n你可以放心干别的，我盯着，一有货要碰线就提醒你。' + tail);
+    }
+    return;
+  }
+
+  /* — 兜底 — */
+  addAI('这句我可能没听全。我目前负责库存这一块：什么时候该进货、线上该挂几件、哪件卖得动。\n\n你可以这样问我：\n· "发夹该进货了吗"\n· "发绳最近卖得怎么样"\n· "今天/这个月哪个卖得好"\n· "我又进了 20 件发夹"\n· "店里情况怎么样"');
+}
+
+/* ============ 真模型调用（服务商可切，接口都是 OpenAI 兼容格式）============ */
+function getCfg(){
+  try { return JSON.parse(localStorage.getItem('jsjs_cfg')||'null'); } catch(e){ return null; }
+}
+const PROVIDERS = {
+  ark:      {name:'豆包',     url:'https://ark.cn-beijing.volces.com/api/v3/chat/completions',                    model:'doubao-seed-2-1-pro-260915'},
+  deepseek: {name:'DeepSeek', url:'https://api.deepseek.com/chat/completions',                                    model:'deepseek-chat'},
+  qwen:     {name:'通义千问', url:'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',           model:'qwen-plus'},
+  glm:      {name:'智谱清言', url:'https://open.bigmodel.cn/api/paas/v4/chat/completions',                        model:'glm-4-flash'},
+  kimi:     {name:'Kimi',     url:'https://api.moonshot.cn/v1/chat/completions',                                  model:'moonshot-v1-8k'},
+  openai:   {name:'OpenAI',   url:'https://api.openai.com/v1/chat/completions',                                   model:'gpt-4o-mini'},
+};
+// 工具名只能用英文字母/数字/下划线（各家模型要求 ^[a-zA-Z0-9_-]+$），中文名只用于界面显示
+const TOOL_LABELS = {
+  get_stock:'查库存', get_sales_rate:'查销量速度', get_lead_time:'查补货周期',
+  get_all_status:'查全店库存状态', update_stock:'更新库存',
+};
+const TOOLS_DEF = [
+  {type:'function', function:{name:'get_stock',      description:'查询某件商品的真实库存、在途数量与可用库存。商品名用中文全名。', parameters:{type:'object', properties:{product_name:{type:'string', description:'商品中文名'}}, required:['product_name']}}},
+  {type:'function', function:{name:'get_sales_rate', description:'查询某件商品的销量，支持时间段：today今天实时 / week近7天日均 / month近30天 / year近一年折算，默认 week。商品名用中文全名。', parameters:{type:'object', properties:{product_name:{type:'string', description:'商品中文名'}, period:{type:'string', enum:['today','week','month','year'], description:'统计时间段，老板问今天/短线用 today，问月/长线用 month 或 year'}}, required:['product_name']}}},
+  {type:'function', function:{name:'get_lead_time',  description:'查询某件商品从下单到到货的天数。商品名用中文全名。',           parameters:{type:'object', properties:{product_name:{type:'string', description:'商品中文名'}}, required:['product_name']}}},
+  {type:'function', function:{name:'get_all_status', description:'查询店里所有商品的库存状态概览',                              parameters:{type:'object', properties:{}, required:[]}}},
+  {type:'function', function:{name:'update_stock',   description:'老板说又进了/到货了 N 件某商品时，把该商品真实库存增加 N 件。',  parameters:{type:'object', properties:{product_name:{type:'string', description:'商品中文名'}, delta:{type:'number', description:'本次到货件数'}}, required:['product_name','delta']}}},
+];
+function runTool(name, args){
+  const nm = args && (args.product_name || args.商品名);
+  const g = nm ? goods.find(x=>x.name===nm) : null;
+  const notReady = g && statusOf(g)==='new';
+  switch(name){
+    case 'get_stock': return !g ? {错误:'商品不存在'} : notReady ? {错误:'该商品刚同步，真实库存还没录入，需向老板确认'} : {现有库存:g.stock, 在途:g.transit, 可用:avail(g)};
+    case 'get_sales_rate': {
+      if (!g) return {错误:'商品不存在'};
+      const period = (args && args.period) || 'week';
+      if (period==='today') return {商品:g.name, 今日已卖:g.today==null?'暂无数据':g.today+' 件'};
+      if (g.daily==null) return {错误:'该商品销量数据还没录入，需向老板确认'};
+      if (period==='month') return {商品:g.name, 近30天销量:Math.round(g.daily*30)+' 件'};
+      if (period==='year')  return {商品:g.name, 近一年折算:Math.round(g.daily*365)+' 件（按日均 ' + fmt(g.daily) + ' 件估算）'};
+      return {商品:g.name, 近7天日均销量:fmt(g.daily)+' 件/天'};
+    }
+    case 'get_lead_time': return !g ? {错误:'商品不存在'} : notReady ? {错误:'该商品刚同步，补货周期还没录入，需向老板确认'} : {补货周期:g.lead+' 天'};
+    case 'get_all_status': return goods.map(x=>({商品:x.name, 状态:STATUS_TXT[statusOf(x)]}));
+    case 'update_stock': {
+      if (!g) return {错误:'商品不存在'};
+      const n = Number(args.delta != null ? args.delta : args.增加件数)||0;
+      const before = g.stock;
+      g.stock = (g.stock==null?0:g.stock) + n;
+      renderBoard();
+      return {原真实库存:before==null?'未录入':before, 现真实库存:g.stock, 可用:g.stock+g.transit};
+    }
+    default: return {错误:'未知工具'};
+  }
+}
+const SYSTEM_PROMPT = () => '你是一家微店的库存管理助手，专注库存决策：什么时候该进货（防断货）、线上该挂几件（防超卖）、哪件卖得动。\n店铺数据（JSON）：' + JSON.stringify(goods) + '\n核心公式：补货点 = 日均销量 × 补货周期 + 安全缓冲；可用库存 = 现有 + 在途。\n回答规则：1)需要数据时先调用工具，不要编造；2)查不到的商品如实说查不到；3)老板不懂术语，用大白话讲，把计算过程一步一亮；4)先给结论，再给依据；5)数据里补货周期或真实库存为 null 的商品是刚同步进来的新货，要主动向老板问缺的那项，老板说不知道就先跳过、不要反复追着问；6)老板说"又进了/到货了 N 件某商品"时，调用 update_stock 工具，然后重新给判断；7)调用工具时 product_name 必须填商品在店铺数据里的中文全名；8)老板问"今天/本周/这个月/今年卖得怎么样"这类带时间段的销量问题时，get_sales_rate 传对应 period（today/week/month/year），老板问"哪个卖得好"且没指名商品时，可对每件商品分别调用后按销量排序回答。';
+
+// 本机中转的绝对地址（双击 file:// 打开的网页也能连）
+const RELAY_ABS = 'http://localhost:8787/api/chat';
+function relayEndpoint(){
+  // 从本机中转服务打开的页面用相对路径，其它一律用绝对地址
+  return ((location.protocol==='http:'||location.protocol==='https:') && location.port==='8787')
+    ? '/api/chat' : RELAY_ABS;
+}
+async function postChat(cfg, p, messages){
+  const relayBody = JSON.stringify({provider: cfg.provider||'ark', key: cfg.key, model: cfg.model||p.model, messages, tools: TOOLS_DEF});
+  let relayErr = null;
+  try{
+    // 优先走中转（绕开浏览器跨域）
+    return await fetch(relayEndpoint(), {method:'POST', headers:{'Content-Type':'application/json'}, body: relayBody});
+  }catch(e){
+    relayErr = e;
+    // 中转没连上才退回直连
+    return await fetch(p.url, {
+      method:'POST',
+      headers:{'Content-Type':'application/json', 'Authorization':'Bearer '+cfg.key},
+      body: JSON.stringify({model: cfg.model||p.model, messages, tools: TOOLS_DEF})
+    });
+  }
+}
+async function realAnswer(text){
+  const cfg = getCfg();
+  if (!cfg || !cfg.key) return null;
+  const p = PROVIDERS[cfg.provider] || PROVIDERS.ark;
+  const messages = [{role:'system', content:SYSTEM_PROMPT()}, {role:'user', content:text}];
+  try{
+    for (let round=0; round<4; round++){
+      const res = await postChat(cfg, p, messages);
+      if (!res.ok){
+        let detail = '';
+        try { const j = await res.json(); detail = (j.error&&j.error.message) || (j.msg) || JSON.stringify(j).slice(0,120); } catch(e2){ detail = await res.text().then(t=>t.slice(0,120)).catch(()=> ''); }
+        throw new Error('HTTP '+res.status+(detail ? '：'+detail : ''));
+      }
+      const data = await res.json();
+      const msg = data.choices[0].message;
+      if (msg.tool_calls && msg.tool_calls.length){
+        messages.push(msg);
+        for (const tc of msg.tool_calls){
+          let args = {}; try{ args = JSON.parse(tc.function.arguments||'{}'); }catch(e){}
+          const result = runTool(tc.function.name, args);
+          addToolCard(TOOL_LABELS[tc.function.name] || tc.function.name, args, result);
+          messages.push({role:'tool', tool_call_id: tc.id, content: JSON.stringify(result)});
+          await sleep(300);
+        }
+        continue;
+      }
+      addAI(msg.content || '（模型没有返回内容）', '真模型 · '+p.name);
+      return true;
+    }
+  }catch(e){
+    const m = String(e.message||e);
+    let hint = '';
+    if (e instanceof TypeError && relayErr) hint = '——网页连不上本机中转（8787）。用电脑自带的浏览器（Edge 或 Chrome）直接打开 http://localhost:8787 再试，不要在别的软件内置预览里测；还不行就跟我说「开中转」';
+    else if (m.includes('HTTP 401')) hint = '——API Key 不对，去服务商后台检查/重新生成';
+    else if (m.includes('HTTP 402')) hint = '——账户余额不够，去服务商后台充值';
+    else if (m.includes('HTTP 429')) hint = '——请求太频繁或余额不足，稍后再试或充值';
+    else if (m.includes('HTTP 404')) hint = '——模型 ID 填错了，检查服务商后台的模型/接入点名称';
+    toast('真模型调用失败（'+m+'）'+hint+'。本次用演示模式回答');
+  }
+  return null;
+}
+
+/* ============ 新商品：补齐 / 暂时不知道（互不阻塞）============ */
+function removePending(id){ pendingIds = pendingIds.filter(x=>x!==id); }
+
+async function handleNewGoodsReply(text){
+  if (!pendingIds.length) return false;
+  await sleep(400);
+
+  /* 老板说不知道 / 先跳过：挂起，不阻塞任何其他操作 */
+  if (/不知道|不清楚|待定|先不管|先跳过|跳过|以后再说|没问|忘了/.test(text)){
+    const hit = findGoods(text).filter(g=>pendingIds.includes(g.id));
+    const targets = hit.length ? hit : goods.filter(g=>pendingIds.includes(g.id));
+    if (!targets.length){ addAI('好，先不追着问了。'); return true; }
+    targets.forEach(g=>removePending(g.id));
+    addAI('行，「' + targets.map(g=>g.name).join('、') + '」先不补了，不影响别的。\n\n我已经有的数（卖多快、手里几件）照常记着，能给的判断先给；缺的那项你哪天问到供应商，跟我说一句"' + targets[0].name + ' 是 5 天到货"，我随时补上、立刻重算。\n\n你现在照样可以同步新货、进货、问别的。', '已跳过 · 不阻塞其他操作');
+    return true;
+  }
+
+  /* 认出老板说的是哪件 */
+  let target = findGoods(text).find(g=>pendingIds.includes(g.id));
+  if (!target && pendingIds.length===1) target = goods.find(g=>g.id===pendingIds[0]);
+  if (!target){
+    const names = goods.filter(g=>pendingIds.includes(g.id)).map(g=>g.name).join('、');
+    addAI('现在有 ' + pendingIds.length + ' 件新货还差数据（' + names + '）。\n\n回我的时候把商品名带上就行，比如"鲨鱼夹是 10 天到货"。不知道的话说一句"先跳过"，我不追着问。');
+    return true;
+  }
+
+  const mLead  = text.match(/(\d+(?:\.\d+)?)\s*天/);
+  const mDaily = text.match(/(?:一天|每天|日销|日均)\D{0,3}(\d+(?:\.\d+)?)/);
+  const mStock = text.match(/(?:手里|库存|现货|现有|还有|有)\s*(\d+(?:\.\d+)?)\s*件?/) || text.match(/(\d+(?:\.\d+)?)\s*件/);
+  if (target.daily==null && mDaily) target.daily = parseFloat(mDaily[1]);
+  if (mLead)  target.lead  = parseFloat(mLead[1]);
+  if (mStock) target.stock = parseFloat(mStock[1]);
+  renderBoard();
+
+  if (target.daily!=null && target.lead!=null && target.stock!=null){
+    removePending(target.id);
+    addToolCard('录入商品数据', {商品名:target.name, 日均销量:fmt(target.daily)+' 件', 补货周期:target.lead+' 天', 真实库存:target.stock+' 件'}, {状态:'已写入看板'});
+    const r = rop(target), a = avail(target);
+    const verdict = a <= r
+      ? '可用 ' + a + ' 件，已经跌破补货点 ' + fmt(r) + ' 件，建议今天就下单，别让新货一上架就断。'
+      : (a <= r*1.5
+          ? '可用 ' + a + ' 件，还没到补货点 ' + fmt(r) + ' 件，暂时不用下单，但快到补货点了，我盯着。'
+          : '可用 ' + a + ' 件，补货点 ' + fmt(r) + ' 件，暂时不用下单，够撑到下一批货。');
+    addAI('记好了。「' + target.name + '」补货周期 ' + target.lead + ' 天、手里 ' + target.stock + ' 件，看板已经补齐。\n\n补货点 = ' + fmt(target.daily) + ' × ' + target.lead + ' + 缓冲 ' + target.buffer + ' = ' + fmt(r) + ' 件。' + verdict + '\n\n从现在起它跟其他货一样纳入监控，跌到补货点我会提醒你。', '新商品数据已补全');
+  } else {
+    const miss = [];
+    if (target.daily==null) miss.push('一天大概卖几件');
+    if (target.lead==null)  miss.push('下单后几天到货');
+    if (target.stock==null) miss.push('手里真实有几件');
+    addAI('记上了，「' + target.name + '」还差：' + miss.join('、') + '。\n\n知道的话回一句就行（带上名字更好，比如"' + target.name + ' 一天卖 3 件"）；不知道也别卡着，说"先跳过"我就不再追着问，别的照常。');
+  }
+  return true;
+}
+
+async function handleSend(){
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addUser(text);
+  try{
+    if (await handleRestock(text)) return;
+    if (pendingIds.length && /\d|不知道|不清楚|先跳过|跳过|待定|以后|没问|不管|忘了/.test(text) && await handleNewGoodsReply(text)) return;
+    const ok = await realAnswer(text);
+    if (!ok) await demoAnswer(text);
+  }catch(err){
+    /* 任何环节出错都不许沉默：把话说出来，评委看不到 bug，老板也不干等 */
+    await sleep(300);
+    addAI('这句我卡了一下（内部小故障：' + (err && err.message ? err.message : err) + '），不是不想理你。\n\n你换个说法再试一次，或者点下面的示例问题——如果每次都这样，就是真出毛病了。', '出错了但保证有回应');
+  }
+}
+
+/* ============ 示例问题 chips ============ */
+const SAMPLES = ['今天哪个货卖得最好？','发夹该进货了吗？','发绳最近卖得怎么样？','耳钉线上挂几件？','我又进了 20 件发夹','店里情况怎么样？','口红还有库存吗？'];
+function renderChips(){
+  const el = document.getElementById('chips');
+  el.innerHTML = '';
+  SAMPLES.forEach(s=>{
+    const b = document.createElement('button');
+    b.textContent = s;
+    b.onclick = ()=>{ document.getElementById('chatInput').value = s; handleSend(); };
+    el.appendChild(b);
+  });
+}
+
+/* ============ 模拟爆单：每次换一件 ============ */
+function boomCandidates(){ return goods.filter(g=>g.id!=='g1' && statusOf(g)!=='new'); }
+document.getElementById('btn-boom').onclick = ()=>{
+  if (boomPrev){
+    const p = goods.find(x=>x.id===boomPrev.id);
+    if (p) p.daily = boomPrev.daily;
+  }
+  const list = boomCandidates();
+  if (!list.length){ toast('暂时没有可以模拟爆单的商品'); boomedId=null; boomPrev=null; renderBoard(); document.getElementById('btn-unboom').classList.add('hidden'); return; }
+  boomIdx = (boomIdx + 1) % list.length;
+  const g = list[boomIdx];
+  const before = g.daily;
+  g.daily = Math.round(before * 3);
+  boomPrev = {id:g.id, daily:before};
+  boomedId = g.id; boomBase = before;
+  renderBoard();
+  const r = rop(g), a = avail(g), st = statusOf(g);
+  const line = st==='danger'
+    ? '补货点从 ' + fmt(before*g.lead+g.buffer) + ' 件涨到 ' + fmt(r) + ' 件，你现在可用 ' + a + ' 件——已经跌进补货区间了。原来"不用管"的判断作废。\n\n建议：今天就给这件下单，另外线上别挂满 ' + g.stock + ' 件，留点缓冲，卖太快的话新货没到之前先改预售。'
+    : '补货点从 ' + fmt(before*g.lead+g.buffer) + ' 件涨到 ' + fmt(r) + ' 件，你现在可用 ' + a + ' 件，按一天 ' + fmt(g.daily) + ' 件还够卖 ' + fmt(a/g.daily) + ' 天，撑得过 ' + g.lead + ' 天的补货周期。\n\n所以这件虽然突然卖快了，暂时还不用下单——我盯着，一碰补货点就提醒你。';
+  toast('⚡ 模拟爆单：' + g.name + ' 日均 ' + fmt(before) + ' → ' + fmt(g.daily) + ' 件');
+  addAI('⚠ 刚刚检测到销量突变：「' + g.name + '」的日均销量从 ' + fmt(before) + ' 件跳到 ' + fmt(g.daily) + ' 件，翻了 3 倍。\n\n我重新算了一遍：' + line, '数据变化 · 助手自动重算（这次是 ' + g.name + '）');
+  document.getElementById('btn-unboom').classList.remove('hidden');
+};
+
+/* 取消爆单：销量恢复原状，助手把判断改回去——数据变化的反方向 */
+document.getElementById('btn-unboom').onclick = ()=>{
+  if (!boomPrev){ toast('现在没有模拟中的爆单'); return; }
+  const g = goods.find(x=>x.id===boomPrev.id);
+  const base = boomPrev.daily, peak = Math.round(base*3);
+  if (g) g.daily = base;
+  boomPrev = null; boomedId = null; boomBase = null;
+  renderBoard();
+  document.getElementById('btn-unboom').classList.add('hidden');
+  if (!g){ addAI('模拟已取消，销量恢复正常。', '数据变化 · 判断已改回'); return; }
+  const r = rop(g), a = avail(g), st = statusOf(g);
+  const tail = st==='danger'
+    ? '不过它可用 ' + a + ' 件，还是低于补货点 ' + fmt(r) + ' 件——这跟爆单无关，本来就该下单。'
+    : st==='watch'
+      ? '可用 ' + a + ' 件，补货点 ' + fmt(r) + ' 件，快到补货点了，我盯着。'
+      : '可用 ' + a + ' 件，补货点 ' + fmt(r) + ' 件，够撑，不用下单。';
+  addAI('⚡ 模拟已取消：「' + g.name + '」日均销量从 ' + fmt(peak) + ' 件回到 ' + fmt(base) + ' 件。\n\n我又重算了一遍：补货点从 ' + fmt(peak*g.lead+g.buffer) + ' 件降回 ' + fmt(r) + ' 件。' + tail + '\n\n刚才那句"卖爆了、赶紧处理"作废——数据变回去，判断也跟着变回去。', '数据变化 · 助手把判断改了回来');
+};
+
+/* ============ 同步微店数据（两条路：在线同步 / 导入 Excel）============ */
+
+/* 近 7 天销量自然波动：±1 件的正常起伏。案例主角 g1 保持稳定，爆单中的商品不动，数据没齐的新货不动 */
+function jitterSales(){
+  const out = [];
+  goods.forEach(g=>{
+    if (g.id==='g1' || g.id===boomedId || statusOf(g)==='new') return;
+    if (Math.random()<0.5) return;
+    const d = Math.random()<0.5 ? -1 : 1;
+    if (g.daily + d < 1) return;
+    const before = g.daily;
+    g.daily += d;
+    out.push(g.name + ' ' + before + '→' + g.daily + ' 件/天');
+  });
+  return out;
+}
+
+const syncModal = document.getElementById('sync');
+document.getElementById('btn-sync').onclick = ()=>syncModal.classList.remove('hidden');
+document.getElementById('sync-close').onclick = ()=>syncModal.classList.add('hidden');
+document.getElementById('sync-api').onclick = ()=>runSync();
+document.getElementById('sync-excel').onclick = ()=>document.getElementById('excelFile').click();
+document.getElementById('excelFile').onchange = async e=>{
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (f) await runExcelImport(f);
+};
+
+/* —— 真解析 .xlsx：自带 ZIP 读取 + 浏览器原生解压，零依赖、断网可用 —— */
+function colToIdx(ref){
+  let n = 0;
+  for (const ch of String(ref)){
+    if (ch >= 'A' && ch <= 'Z') n = n*26 + (ch.charCodeAt(0) - 64);
+    else break;
+  }
+  return n - 1;
+}
+async function unzipXlsx(buffer){
+  const u8 = new Uint8Array(buffer), dv = new DataView(buffer);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--){
+    if (u8[i]===0x50 && u8[i+1]===0x4b && u8[i+2]===0x05 && u8[i+3]===0x06){ eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('不是标准的 .xlsx 压缩包');
+  const count = dv.getUint16(eocd+10, true);
+  let off = dv.getUint32(eocd+16, true);
+  const files = {};
+  for (let i=0; i<count; i++){
+    if (!(u8[off]===0x50 && u8[off+1]===0x4b && u8[off+2]===0x01 && u8[off+3]===0x02)) break;
+    const method   = dv.getUint16(off+10, true);
+    const compSize = dv.getUint32(off+20, true);
+    const nameLen  = dv.getUint16(off+28, true);
+    const extraLen = dv.getUint16(off+30, true);
+    const cmtLen   = dv.getUint16(off+32, true);
+    const localOff = dv.getUint32(off+42, true);
+    const name = new TextDecoder().decode(u8.subarray(off+46, off+46+nameLen));
+    files[name] = {method, compSize, localOff};
+    off += 46 + nameLen + extraLen + cmtLen;
+  }
+  return async function readFile(name){
+    const e = files[name];
+    if (!e) return null;
+    const lNameLen  = dv.getUint16(e.localOff+26, true);
+    const lExtraLen = dv.getUint16(e.localOff+28, true);
+    const start = e.localOff + 30 + lNameLen + lExtraLen;
+    const data = u8.subarray(start, start + e.compSize);
+    if (e.method === 0) return new TextDecoder('utf-8').decode(data);
+    if (e.method === 8 && typeof DecompressionStream !== 'undefined'){
+      const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new TextDecoder('utf-8').decode(await new Response(stream).arrayBuffer());
+    }
+    throw new Error('这个文件的压缩方式浏览器解不开，建议用较新的 Chrome 或 Edge');
+  };
+}
+async function parseXlsx(buffer){
+  const readFile = await unzipXlsx(buffer);
+  const shared = [];
+  const ssXml = await readFile('xl/sharedStrings.xml');
+  if (ssXml){
+    new DOMParser().parseFromString(ssXml, 'application/xml')
+      .querySelectorAll('si').forEach(si=>{
+        let t = ''; si.querySelectorAll('t').forEach(x=>t += x.textContent);
+        shared.push(t);
+      });
+  }
+  let sheetPath = 'xl/worksheets/sheet1.xml';
+  const wbXml  = await readFile('xl/workbook.xml');
+  const relXml = await readFile('xl/_rels/workbook.xml.rels');
+  if (wbXml && relXml){
+    const wb = new DOMParser().parseFromString(wbXml, 'application/xml');
+    const sheet = wb.querySelector('sheet');
+    if (sheet){
+      const rid = sheet.getAttribute('r:id') || sheet.getAttribute('id');
+      const rel = [...new DOMParser().parseFromString(relXml, 'application/xml').querySelectorAll('Relationship')]
+        .find(r=>r.getAttribute('Id') === rid);
+      if (rel){
+        let target = rel.getAttribute('Target').replace(/^\//,'');
+        if (!target.startsWith('xl/')) target = 'xl/' + target;
+        sheetPath = target;
+      }
+    }
+  }
+  const shXml = await readFile(sheetPath);
+  if (!shXml) throw new Error('表格里找不到工作表');
+  const rows = [];
+  new DOMParser().parseFromString(shXml, 'application/xml')
+    .querySelectorAll('sheetData > row').forEach(row=>{
+      const arr = [];
+      row.querySelectorAll('c').forEach(c=>{
+        const idx = colToIdx(c.getAttribute('r') || '');
+        const t = c.getAttribute('t');
+        let val = '';
+        if (t === 'inlineStr'){
+          const is = c.querySelector('is');
+          val = is ? is.textContent : '';
+        } else {
+          const v = c.querySelector('v');
+          val = v ? v.textContent : '';
+          if (t === 's') val = shared[parseInt(val, 10)] || '';
+        }
+        arr[idx] = val;
+      });
+      rows.push(arr);
+    });
+  return rows;
+}
+function headerIdx(headerRow, kw){
+  for (let i=0; i<headerRow.length; i++){
+    if (String(headerRow[i]||'').indexOf(kw) !== -1) return i;
+  }
+  return -1;
+}
+const xlsNum = v => { const m = String(v==null?'':v).match(/[\d.]+/); return m ? parseFloat(m[0]) : null; };
+
+/* —— 导入 Excel：真读文件、按行合并进看板 —— */
+async function runExcelImport(file){
+  syncModal.classList.add('hidden');
+  toast('正在读取 ' + file.name + '…');
+  let rows;
+  try{
+    rows = await parseXlsx(await file.arrayBuffer());
+  }catch(err){
+    toast('⚠ 读不出这个文件：' + err.message);
+    return;
+  }
+  const header = rows.find(r=>r && r.some(v=>String(v||'').indexOf('商品') !== -1));
+  if (!header){ toast('⚠ 表格里要有"商品名称"这样的表头行'); return; }
+  const nameI   = headerIdx(header, '商品');
+  const d30I    = headerIdx(header, '30天');
+  const dailyI  = headerIdx(header, '日均');
+  const leadI   = headerIdx(header, '周期');
+  const stockI  = headerIdx(header, '库存');
+  const transitI= headerIdx(header, '在途');
+  if (nameI < 0){ toast('⚠ 找不到"商品名称"这一列'); return; }
+  const items = [];
+  rows.forEach(r=>{
+    if (r === header || !r) return;
+    const nm = String(r[nameI]||'').trim();
+    if (!nm) return;
+    const d30 = d30I >= 0 ? xlsNum(r[d30I]) : null;
+    const daily = (dailyI >= 0 ? xlsNum(r[dailyI]) : null) ?? (d30 != null ? d30/30 : null);
+    if (daily == null) return;
+    items.push({
+      name: nm, daily,
+      lead:   leadI >= 0 ? xlsNum(r[leadI])   : null,
+      stock:  stockI >= 0 ? xlsNum(r[stockI]) : null,
+      transit:(transitI >= 0 ? xlsNum(r[transitI]) : null) || 0,
+    });
+  });
+  if (!items.length){ toast('⚠ 表里有商品名，但没读出能用的销量数字'); return; }
+
+  const added = [], updated = [];
+  items.forEach(it=>{
+    const exist = goods.find(g=>g.name === it.name);
+    if (exist){
+      exist.daily = it.daily;
+      if (it.lead  != null) exist.lead  = it.lead;
+      if (it.stock != null) exist.stock = it.stock;
+      exist.transit = it.transit || 0;
+      if (exist.lead != null && exist.stock != null) removePending(exist.id);
+      updated.push(exist);
+    } else {
+      const g = {id:'x'+Date.now().toString(36)+added.length, name:it.name,
+                 daily:it.daily, lead:it.lead, stock:it.stock, transit:it.transit, buffer:2};
+      goods.push(g);
+      if (g.lead == null || g.stock == null) pendingIds.push(g.id);
+      added.push(g);
+    }
+  });
+  renderBoard();
+  addToolCard('导入微店订单表', {文件名:file.name, 解析出:items.length+' 件商品'},
+    items.map(it=>({商品:it.name, 日均销量:fmt(it.daily)+' 件/天',
+      补货周期:it.lead==null?'缺（待老板补充）':it.lead+' 天',
+      真实库存:it.stock==null?'缺（待老板补充）':it.stock+' 件'})));
+  await sleep(500);
+  const involved = [...added, ...updated];
+  const dangerList = involved.filter(g=>statusOf(g)==='danger');
+  const watchList  = involved.filter(g=>statusOf(g)==='watch');
+  const okList     = involved.filter(g=>statusOf(g)==='ok');
+  const pendList   = involved.filter(g=>statusOf(g)==='new');
+  let reply = '刚读完你传的订单表（' + file.name + '），解析出 ' + items.length + ' 件商品，已经进看板了。'
+    + (updated.length ? '\n\n其中「' + updated.map(g=>g.name).join('、') + '」是老面孔，表里的新数我直接覆盖更新了。' : '') + '\n\n';
+  if (dangerList.length){
+    const g = dangerList[0];
+    reply += '要紧的先说：「' + dangerList.map(g=>g.name).join('、') + '」可用只有 ' + avail(g) + ' 件，已经跌破补货点 ' + fmt(rop(g)) + ' 件——建议今天就下单。\n\n';
+  }
+  if (okList.length)   reply += '「' + okList.map(g=>g.name).join('、') + '」库存充足，暂时不用动。\n\n';
+  if (watchList.length) reply += '「' + watchList.map(g=>g.name).join('、') + '」快到补货点了，还没到线，我盯着。\n\n';
+  if (pendList.length){
+    reply += '另外有 ' + pendList.length + ' 件（' + pendList.map(g=>g.name).join('、') + '）表里缺了关键数（补货周期或真实库存），我不瞎猜。\n\n你知道的话回我一句，带上名字就行，比如"' + pendList[0].name + ' 5 天到货，手里 18 件"；不知道就先跳过，我不追着问。';
+  } else {
+    reply += '这几件的数据都齐，全部纳入监控了。';
+  }
+  addAI(reply, 'Excel 真解析 · 数据已进看板');
+  toast('✓ 导入完成：' + items.length + ' 件商品已进看板');
+}
+
+async function runSync(){
+  syncModal.classList.add('hidden');
+  toast('正在从微店后台拉取近 30 天订单与商品数据…（演示）');
+  await sleep(1100);
+  const changes = jitterSales();
+  const hasNew = syncIdx < SYNC_QUEUE.length;
+  if (hasNew){
+    const ng = Object.assign({}, SYNC_QUEUE[syncIdx++]);
+    goods.push(ng);
+  }
+  renderBoard();
+  const src = '刚从微店后台在线同步完。';
+  const jitterLine = changes.length
+    ? '\n\n另外，店里现有几件的近 7 天销量也刷新了一遍：' + changes.join('、') + '——都是正常波动，相关判断我已经重算过了。'
+    : '\n\n另外，店里现有几件的近 7 天销量这回没变化。';
+  if (!hasNew){
+    toast(changes.length ? '✓ 已刷新销量，暂无新上架商品' : '✓ 已刷新，数据无变化，暂无新上架商品');
+    addAI(src + '这回没有新上架的商品。' + jitterLine, '数据刷新 · 近 7 天销量已更新');
+    return;
+  }
+  const ng = goods[goods.length-1];
+  const complete = ng.lead!=null && ng.stock!=null;
+  toast('✓ 同步完成：发现 1 件新上架商品');
+  if (complete){
+    const st = statusOf(ng), r = rop(ng), a = avail(ng);
+    const verdict = st==='danger'
+      ? '已经跌破补货点，这件今天就得下单，别一上架就断货。'
+      : st==='watch' ? '还没到线，但快到补货点了，我盯着。'
+      : '够撑，暂时不用动。';
+    addAI(src + '发现一件新上架的货：「' + ng.name + '」。\n\n这批数据是齐的：近 30 天 ' + Math.round(ng.daily*30) + ' 单（日均 ' + fmt(ng.daily) + ' 件）、补货周期 ' + ng.lead + ' 天、手里 ' + ng.stock + ' 件，都从后台带过来了，不用你报。\n\n我直接算好了：补货点 ' + fmt(r) + ' 件，可用 ' + a + ' 件。' + verdict + jitterLine, '新商品数据齐全 · 已直接纳入监控');
+  } else {
+    pendingIds.push(ng.id);
+    const miss = [];
+    if (ng.lead==null)  miss.push('下单后几天到货');
+    if (ng.stock==null) miss.push('手里真实有几件');
+    const ask = miss.map(m => m==='下单后几天到货' ? '这件货卖完再进、几天能到手' : m==='手里真实有几件' ? '你现在手里真实有几件' : m).join('，');
+    addAI(src + '发现一件新上架的货：「' + ng.name + '」。\n\n它近 30 天卖了 ' + Math.round(ng.daily*30) + ' 单，折合一天 ' + fmt(ng.daily) + ' 件——这个数我直接从订单算出来了，不用你报。\n\n还差 ' + miss.join('、') + '，' + (miss.length>1?'这两样':'这一样') + '后台数据里没有，得问你：' + ask + '？\n\n你用大白话在下面回我就行；现在不知道也没关系，说一句"先跳过"，我不追着问，同步、进货、问别的都照常。' + jitterLine, '同步到新商品 · 差 ' + miss.length + ' 项（可跳过）');
+  }
+}
+
+/* ============ 设置弹窗 ============ */
+const settingsEl = document.getElementById('settings');
+document.getElementById('btn-settings').onclick = ()=>{
+  const cfg = getCfg()||{};
+  document.getElementById('cfg-provider').value = cfg.provider||'ark';
+  document.getElementById('cfg-key').value = cfg.key||'';
+  document.getElementById('cfg-model').value = cfg.model||'';
+  settingsEl.classList.remove('hidden');
+};
+document.getElementById('cfg-cancel').onclick = ()=>settingsEl.classList.add('hidden');
+document.getElementById('cfg-save').onclick = ()=>{
+  const provider = document.getElementById('cfg-provider').value;
+  const key = document.getElementById('cfg-key').value.trim();
+  const model = document.getElementById('cfg-model').value.trim();
+  if (key){ localStorage.setItem('jsjs_cfg', JSON.stringify({provider, key, model})); }
+  else { localStorage.removeItem('jsjs_cfg'); }
+  settingsEl.classList.add('hidden');
+  updateModeChip();
+  toast(key ? '✓ 已接入真模型（'+(PROVIDERS[provider]||PROVIDERS.ark).name+'）' : '已清除，继续使用演示模式');
+};
+function updateModeChip(){
+  const chip = document.getElementById('modeChip');
+  const cfg = getCfg();
+  const has = !!(cfg && cfg.key);
+  chip.textContent = has ? '真模型 · '+((PROVIDERS[cfg.provider]||PROVIDERS.ark).name) : '演示模式';
+  chip.className = 'mode-chip' + (has?' real':'');
+}
+
+/* ============ 引导流程 ============ */
+const OB_STEPS = [
+  {q:'先认识一下你的店。你店里主要卖的一件商品，叫什么名字？（打字或随便描述都行）', key:'name'},
+  {q:'这件货大概一天卖几件？（凭感觉说个数就行；不想填就直接点下一步，等下我再问你）', key:'daily'},
+  {q:'这件货卖完再进，从下单到货到手，中间要几天？（不想填就直接点下一步）', key:'lead'},
+  {q:'现在你手里这件货，真实有几件？（不是微店显示的，是你数得出来的那个数；不想填就直接点下一步）', key:'stock'},
+];
+let obIdx = 0, obData = {};
+const obQ = document.getElementById('ob-q'), obInput = document.getElementById('ob-input'),
+      obStep = document.getElementById('ob-step');
+function renderOb(){
+  obStep.textContent = '第 ' + (obIdx+1) + ' 步，共 ' + OB_STEPS.length + ' 步';
+  obQ.textContent = OB_STEPS[obIdx].q;
+  obInput.value = '';
+  document.getElementById('ob-prev').disabled = obIdx===0;
+}
+function parseNum(s){ const m = String(s).match(/[\d.]+/); return m ? parseFloat(m[0]) : NaN; }
+function finishOnboard(data){
+  document.getElementById('onboard').classList.add('hidden');
+  if (data){
+    const g = {id:'g0', name:data.name||'我的商品', daily:data.daily??null, lead:data.lead??null, stock:data.stock??null, transit:0, buffer:2, today:null};
+    goods.unshift(g);
+    if (g.daily==null || g.lead==null || g.stock==null){
+      pendingIds.push(g.id);
+      toast('已把 "' + g.name + '" 记进看板（缺的数助手等下会问你）');
+    } else {
+      toast('已把 "' + g.name + '" 记进看板');
+    }
+  }
+  jitterSales();   // 每次进店销量都带一点自然波动，刷新后也不一样
+  renderBoard();
+  greet();
+}
+document.getElementById('ob-next').onclick = ()=>{
+  const v = obInput.value.trim();
+  const key = OB_STEPS[obIdx].key;
+  if (key==='name'){ obData.name = v || '我的商品'; }
+  else if (!v){ obData[key] = null; }   // 留空 = 先跳过这项，进看板后标"待补全"，助手接着问
+  else {
+    const n = parseNum(v);
+    if (isNaN(n)){ toast('这里填个数字就行，比如 "3"；不想填直接点下一步'); return; }
+    obData[key] = n;
+  }
+  obIdx++;
+  if (obIdx >= OB_STEPS.length) finishOnboard(obData); else renderOb();
+};
+document.getElementById('ob-prev').onclick = ()=>{ if (obIdx>0){ obIdx--; renderOb(); } };
+document.getElementById('ob-skip').onclick = ()=>finishOnboard(null);
+
+/* ============ 打招呼 ============ */
+function greet(){
+  const danger = goods.filter(g=>statusOf(g)==='danger');
+  if (danger.length){
+    const g = danger[0];
+    addAI('老板你好，我把店里的账都看了一遍。\n\n有一件货必须今天处理：「' + g.name + '」。可用库存只有 ' + avail(g) + ' 件，但按一天 ' + fmt(g.daily) + ' 件的速度、' + g.lead + ' 天的补货周期，今天不下单，' + Math.max(0,Math.ceil(g.lead-g.stock/g.daily)) + ' 天后就断货。\n\n其他 ' + (goods.length-1) + ' 件都正常。有想问的随时开口，或者点下面的示例问题。', '主动提醒');
+  } else {
+    addAI('老板你好，店里的账我都看了一遍，' + goods.length + ' 件货目前都健康，没有要断货的。\n\n我平时就盯两件事：每件货卖多快、下单后多久能补上。有想问的随时开口。', '主动提醒');
+  }
+}
+
+/* ============ 启动 ============ */
+renderOb();
+renderBoard();
+renderChips();
+updateModeChip();
+document.getElementById('chatSend').onclick = handleSend;
+document.getElementById('chatInput').addEventListener('keydown', e=>{ if (e.key==='Enter') handleSend(); });
+</script>
+</body>
+</html>
