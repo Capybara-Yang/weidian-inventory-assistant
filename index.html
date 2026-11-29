@@ -45,7 +45,12 @@ main{display:flex;gap:16px;padding:16px 24px;height:calc(100vh - 61px)}
 #board .cap{color:var(--muted);font-size:12.5px;margin-bottom:12px}
 .goods-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
 .gcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13.5px}
-.gcard .top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.gcard .top{display:flex;align-items:center;gap:10px;margin-bottom:6px;cursor:pointer;user-select:none;border-radius:6px}
+.gcard .top:hover .name{color:var(--accent)}
+.gcard .arrow{font-size:9px;color:var(--muted);transition:transform .15s ease;flex:none}
+.gcard.open .arrow{transform:rotate(90deg)}
+.gcard.collapsed .nums{display:none}
+.gcard.collapsed .top{margin-bottom:0}
 .gcard .name{font-weight:600;font-size:14.5px}
 .tag{padding:2px 10px;border-radius:999px;font-size:12px;margin-left:auto}
 .tag.danger{background:var(--warn-soft);color:var(--bad)}
@@ -246,14 +251,18 @@ function statusOf(g){
 const STATUS_TXT = {danger:'⚠ 该下单了', watch:'· 快到补货点了', ok:'✓ 正常', new:'🆕 待补全'};
 
 /* ============ 看板渲染 ============ */
+/* 折叠交互：默认只显示商品名和状态标签，点一下展开完整数据 */
+const expandedGoods = new Set();
 function renderBoard(){
   const el = document.getElementById('goodsList');
   el.innerHTML = goods.map(g=>{
     const st = statusOf(g);
     const noLead = g.lead==null, noStock = g.stock==null;
     const cls = st==='danger' ? 'danger-line' : st==='new' ? 'new-line' : '';
-    return `<div class="gcard ${cls}">
-      <div class="top"><span class="name">${g.name}</span><span class="tag ${st}">${STATUS_TXT[st]}</span></div>
+    const key = g.id || g.name;
+    const open = expandedGoods.has(key);
+    return `<div class="gcard ${cls} ${open?'open':'collapsed'}" data-key="${key}">
+      <div class="top" title="点一下展开 / 收起数据"><span class="arrow">▶</span><span class="name">${g.name}</span><span class="tag ${st}">${STATUS_TXT[st]}</span></div>
       <div class="nums">
         <span>今日已卖 <b>${g.today==null?'—':g.today+' 件'}</b></span>
         <span>日均销量 <b>${g.daily==null?'待补':fmt(g.daily)+' 件'}</b></span>
@@ -265,6 +274,14 @@ function renderBoard(){
       </div>
     </div>`;
   }).join('');
+  el.querySelectorAll('.gcard').forEach(card=>{
+    card.querySelector('.top').addEventListener('click', ()=>{
+      const key = card.dataset.key;
+      expandedGoods.has(key) ? expandedGoods.delete(key) : expandedGoods.add(key);
+      card.classList.toggle('collapsed');
+      card.classList.toggle('open');
+    });
+  });
 }
 
 /* ============ 聊天基础 ============ */
